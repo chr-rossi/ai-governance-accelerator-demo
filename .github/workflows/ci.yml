@@ -1,0 +1,91 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1"     # weekly dependency and image scan, even without commits
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write    # upload SARIF results to GitHub code scanning
+
+jobs:
+  validate-data:
+    name: data quality gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.txt
+      - name: validate-data (blocks training on failure)
+        run: python -m chemprop_lite.data --validate data/molecules.csv
+
+  test:
+    needs: validate-data
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.txt pytest
+      - name: unit, robustness and model-failure tests
+        run: python -m pytest -q
+
+  dependency-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install pip-audit
+      - name: pip-audit (fails the build on any known vulnerability)
+        run: pip-audit -r requirements.txt --strict
+      - name: osv-scanner
+        uses: google/osv-scanner-action/osv-scanner-action@v2.0.2
+        with:
+          scan-args: --lockfile=requirements.txt
+
+  container-scan:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t chemprop-lite:${{ github.sha }} .
+      - name: trivy image scan (HIGH and CRITICAL block the deploy)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: chemprop-lite:${{ github.sha }}
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          format: sarif
+          output: trivy-results.sarif
+      - name: upload trivy results to GitHub Security
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy-results.sarif
+
+  train:
+    needs: [validate-data, test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.txt
+      - run: python -m chemprop_lite.train --data data/molecules.csv --out models/model.safetensors
+
+  compliance-gate:
+    name: check impact assessment before deploy
+    needs: [train, container-scan, dependency-scan]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install pyyaml
+      - run: python scripts/check_assessment.py

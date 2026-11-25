@@ -1,0 +1,15 @@
+# Fault-injection scenarios exercised by tests/test_serving_failures.py.
+# Each one makes a model provider fail and states the behaviour we expect.
+fault_injection:
+  - name: primary_timeout
+    provider: local-ensemble
+    fault: timeout
+    expect: backup provider answers
+  - name: primary_corrupted_model
+    provider: local-ensemble
+    fault: checksum_mismatch
+    expect: backup provider answers
+  - name: all_providers_down
+    provider: "*"
+    fault: unavailable
+    expect: fallback response with status "fallback" and no prediction

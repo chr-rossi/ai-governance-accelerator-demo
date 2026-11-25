@@ -1,0 +1,46 @@
+# chemprop-lite runtime configuration. Every threshold here can be overridden by an
+# environment variable (chemprop_lite/config.py) or a CLI argument (train.py).
+
+data_quality:
+  max_null_ratio: 0.05        # share of rows with any null; above it the run stops
+  max_duplicate_ratio: 0.10   # share of duplicated SMILES; above it the run stops
+  min_rows: 40
+
+training:
+  seed: 0
+  ensemble_size: 5
+  alpha: 1.0
+  max_train_loss: 2.0         # a member above this loss signals poisoned or drifted data
+  min_r2: 0.30                # release thresholds, see docs/MODEL_CARD.md
+  max_rmse: 1.5
+
+serving:
+  model_path: models/model.safetensors
+  backup_url: ""              # remote backup model endpoint (CHEMPROP_LITE_BACKUP_URL)
+  timeout_s: 5
+  alert_after_failures: 5
+  breaker_failures: 3
+  breaker_reset_s: 30
+
+oversight:
+  uncertainty_threshold: 0.35   # std above this -> human review before release
+  audit_log: logs/review_audit.jsonl
+  queue_alert_size: 25          # alert when more predictions wait for review
+  queue_alert_wait_s: 14400     # or when one waits more than 4 hours
+
+kill_switch:
+  predictions_enabled: true     # CHEMPROP_LITE_PREDICTIONS_ENABLED=false stops inference
+
+monitoring:
+  drift_psi_threshold: 0.2
+  max_p95_latency_s: 1.0
+  max_requests_per_hour: 5000
+
+api:
+  host: 127.0.0.1
+  port: 8080
+  requests_per_minute: 60
+
+logging:
+  prediction_log: logs/predictions.jsonl
+  retention_days: 90

@@ -1,0 +1,47 @@
+# Least privilege in the cluster: the serving pod can only read its own model secret
+# and config map; nobody but the ml-platform-admins group can change them.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: chemprop-lite-serving
+  namespace: chemprop-lite-prod
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["chemprop-lite-config"]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["chemprop-lite-api-keys"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: chemprop-lite-serving
+  namespace: chemprop-lite-prod
+subjects:
+  - kind: ServiceAccount
+    name: chemprop-lite
+    namespace: chemprop-lite-prod
+roleRef:
+  kind: Role
+  name: chemprop-lite-serving
+  apiGroup: rbac.authorization.k8s.io
+---
+# The API is not exposed to end users directly: only the lab portal namespace reaches it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: chemprop-lite-ingress
+  namespace: chemprop-lite-prod
+spec:
+  podSelector:
+    matchLabels: {app: chemprop-lite}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {name: lab-portal-prod}
+      ports:
+        - port: 8080

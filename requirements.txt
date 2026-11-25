@@ -1,0 +1,7 @@
+# Exact pins for the production image (Dockerfile). Updated only through Dependabot PRs
+# that pass pip-audit and the test suite. Ranges for development live in pyproject.toml.
+numpy==2.2.6
+pandas==2.3.3
+pydantic==2.11.9
+pyyaml==6.0.2
+safetensors==0.7.0

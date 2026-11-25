@@ -1,0 +1,24 @@
+# DVC pipeline: the dataset and the model are versioned with content hashes, so each
+# training run is traceable to the exact data it used (dvc.lock records the md5s).
+stages:
+  validate:
+    cmd: python -m chemprop_lite.data --validate data/molecules.csv
+    deps:
+      - data/molecules.csv
+      - chemprop_lite/data.py
+      - config/default.yaml
+  train:
+    cmd: python -m chemprop_lite.train --data data/molecules.csv --out models/model.safetensors
+    deps:
+      - data/molecules.csv
+      - chemprop_lite/model.py
+      - chemprop_lite/train.py
+    params:
+      - config/default.yaml:
+          - training
+          - data_quality
+    outs:
+      - models/model.safetensors
+    metrics:
+      - models/model.json:
+          cache: false

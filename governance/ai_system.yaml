@@ -1,0 +1,31 @@
+# AI system metadata, read by scripts/check_assessment.py (CI compliance gate).
+system:
+  name: chemprop-lite
+  version: 0.3.0
+  purpose: estimate aqueous solubility of candidate molecules for early-stage research
+
+risk_classification:
+  framework: EU AI Act (Regulation (EU) 2024/1689)
+  risk_class: limited        # not an Annex III use case; transparency duties of Art. 50 apply
+  prohibited_practice: false # no Art. 5 practice (no social scoring, manipulation, biometrics)
+  rationale: >-
+    Research support tool on chemical structures; no natural persons are assessed and
+    every high-impact use goes through human review.
+  classified_by: AI Governance Officer
+  classified_on: 2026-09-10
+
+impact_assessment:
+  status: approved
+  report: docs/governance/IMPACT_ASSESSMENT.md
+  owner: ML Platform Lead
+  approver: AI Governance Officer
+  date: 2026-09-15
+  next_review: 2027-09-15
+
+model_inventory:
+  - id: chemprop-lite-0.3.0
+    role: primary
+    location: models/model.safetensors
+  - id: chemprop-lite-0.2.0
+    role: backup endpoint
+    location: chemprop-lite-backup (previous release)
